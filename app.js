@@ -100,7 +100,7 @@ const bar = (title, back, right = '<span class="icon"></span>') => `<header clas
 function home() {
   const list = Object.values(store.all).sort((a, b) => b.at - a.at);
   const live = list.filter(m => !m.end), past = list.filter(m => m.end);
-  const row = m => { const r = MJ.replay(m); return `<button class="match" data-a="open" data-id="${esc(m.id)}"><span class="tile">${svg(m.type === 'tw' ? '5z' : '6z')}</span><span><b>${m.names.map(esc).join(', ')}</b><span class="soft">${esc(day(m.at))} · ${TYPE[m.type]} · ${m.games.length} game${m.games.length === 1 ? '' : 's'}</span></span>${m.end ? `<span class="soft num">${esc(m.names[r.totals.indexOf(Math.max(...r.totals))]).slice(0, 14)} ${sgn(Math.max(...r.totals))}</span>` : '<span class="badge">In play</span>'}</button>`; };
+  const row = m => { const r = MJ.replay(m); return `<button class="match" data-a="open" data-id="${esc(m.id)}"><span class="tile">${svg(m.type === 'tw' ? '5z' : '6z')}</span><span><b>${m.names.map(esc).join(', ')}</b><span class="soft">${esc(day(m.at))} · ${TYPE[m.type]} · ${MJ.played(m)} game${MJ.played(m) === 1 ? '' : 's'}</span></span>${m.end ? `<span class="soft num">${esc(m.names[r.totals.indexOf(Math.max(...r.totals))]).slice(0, 14)} ${sgn(Math.max(...r.totals))}</span>` : '<span class="badge">In play</span>'}</button>`; };
   const fan = ['1p', '9m', '5z', '6z', '1s'];
   return `<section class="hero"><div class="fan" aria-hidden="true">${fan.map((t, i) => `<span class="tile" style="transform:translateX(${-50 + (i - 2) * 56}%) translateY(${Math.abs(i - 2) ** 2 * 5}%) rotate(${(i - 2) * 7}deg)">${svg(t)}</span>`).join('')}</div>
   <h1>Mahjong records</h1>
@@ -134,6 +134,7 @@ function setup() {
 
 /* ---------- match table ---------- */
 const nm = (m, p) => esc(m.names[p]);
+const no = l => (l.g.bonus ? '' : l.n + '. ');
 function line(m, l) {
   const g = l.g;
   if (g.kind === 'draw') return 'Drawn game 流局';
@@ -163,8 +164,8 @@ function history(m, r) {
   for (const l of r.logs) { const k = l.lap + '-' + l.round; if (k !== key) { groups.push({ l, games: [] }); key = k; } groups.at(-1).games.push(l); }
   for (const g of groups.reverse()) {
     const sum = [0, 0, 0, 0]; g.games.forEach(l => l.delta.forEach((d, i) => { sum[i] += d; }));
-    out += `<div class="quan"><h2>${WIND[g.l.round]}圈${g.l.lap ? ` (${g.l.lap + 1})` : ''}</h2><span class="soft">${WINDEN[g.l.round]} round, ${g.games.length} game${g.games.length === 1 ? '' : 's'}</span></div>
-    ${g.games.length > 1 ? `<div class="note">${four(m, sum)}</div>` : ''}` + g.games.slice().reverse().map(l => `<details class="game"><summary><span class="top"><b>${l.n}. ${line(m, l)}</b><span class="soft num" style="white-space:nowrap">${l.g.kind === 'win' ? MJ.wins(l.g).map(w => fmt(w.tokens)).join(' + ') + ' ' + unit(m) : ''}</span></span>${four(m, l.delta)}</summary><div class="more">
+    out += `<div class="quan"><h2>${WIND[g.l.round]}圈${g.l.lap ? ` (${g.l.lap + 1})` : ''}</h2><span class="soft">${WINDEN[g.l.round]} round, ${(k => `${k} game${k === 1 ? '' : 's'}`)(g.games.filter(l => !l.g.bonus).length)}</span></div>
+    ${g.games.length > 1 ? `<div class="note">${four(m, sum)}</div>` : ''}` + g.games.slice().reverse().map(l => `<details class="game"><summary><span class="top"><b>${no(l)}${line(m, l)}</b><span class="soft num" style="white-space:nowrap">${l.g.kind === 'win' ? MJ.wins(l.g).map(w => fmt(w.tokens)).join(' + ') + ' ' + unit(m) : ''}</span></span>${four(m, l.delta)}</summary><div class="more">
     ${MJ.wins(l.g).map((w, i, a) => (a.length > 1 ? `<b>${nm(m, w.winner)}, ${fmt(w.tokens)} ${unit(m)}</b>` : '') + handView(w.hand) + (gList(w) ? `<p>${gList(w)}</p>` : '')).join('')}<p class="soft">莊 ${nm(m, l.dealer)}${l.streak ? `, 連${l.streak}` : ''}. ${[...duesText(m, l), ...settledText(m, l)].join('. ')}</p><p class="soft num">Balance after: ${l.after.map((x, p) => nm(m, p) + ' ' + fmt(x)).join(', ')}</p></div></details>`).join('');
   }
   return out;
@@ -174,8 +175,8 @@ function match() {
   const area = ['b', 'r', 't', 'l'], open = Object.entries(s.debts);
   return bar(`${TYPE[m.type]} ${TYPEZH[m.type]}`, 'home', `<button class="icon" data-a="menu" aria-label="Match menu">${IC.dots}</button>`) + `
   <section class="table"><div class="board">${[0, 1, 2, 3].map(p => `<div class="pl" style="grid-area:${area[p]}"><span class="nm">${nm(m, p)}</span><span class="bal num">${fmt(r.totals[p])}</span>${p === s.dealer ? `<span class="zh">莊${s.streak ? ' 連' + s.streak : ''}</span>` : `<span class="wd">${WIND[MJ.seatOf(s, p)]}</span>`}</div>`).join('')}
-  <div class="mid">${tile((r.round + 1) + 'z')}<b>${WIND[r.round]}圈</b><span>Game ${m.games.length + 1}</span></div></div></section>
-  <section class="pad stackv" style="padding:0 12px 14px"><button class="btn main wide" data-a="win">Record a win</button><button class="btn wide" data-a="draw">Drawn game 流局</button></section>
+  <div class="mid">${tile((r.round + 1) + 'z')}<b>${WIND[r.round]}圈</b><span>Game ${MJ.played(m) + 1}</span></div></div></section>
+  <section class="pad stackv" style="padding:0 12px 14px"><button class="btn main wide" data-a="win">Record a win</button><button class="btn wide" data-a="draw">Drawn game 流局</button>${m.type === 'tw' ? `<button class="btn wide" data-a="bonus">${MJ.BONUS.map(b => b[0]).join('、')}</button>` : ''}</section>
   ${open.length ? `<div class="card"><h2 style="margin:8px 0">Open 拉</h2>${open.map(([k, d]) => `<div class="pull"><span>${nm(m, k[0])} owes ${nm(m, k[2])}<br><span class="soft">拉${d.n}. If ${nm(m, k[0])} wins off ${nm(m, k[2])} next, pays ${fmt(Math.floor(d.amt / 2))}</span></span><b class="num">${fmt(d.amt)}</b></div>`).join('')}<p class="soft">Already counted in the balances above.</p></div>` : ''}
   <div class="card">${m.games.length ? history(m, r) : '<p class="soft">No games yet. Record the first win when someone calls 食糊.</p>'}</div>`;
 }
@@ -245,7 +246,7 @@ function win() {
 /* ---------- finished match ---------- */
 function done() {
   const m = M(), r = MJ.replay(m), order = [0, 1, 2, 3].sort((a, b) => r.totals[b] - r.totals[a]);
-  return bar(esc(day(m.at)), 'home', `<button class="icon" data-a="menu" aria-label="Match menu">${IC.dots}</button>`) + `<section class="table" style="padding:22px 18px"><h1 style="font-size:34px">Final result</h1><p style="color:var(--feltsoft);margin:6px 0 14px">${TYPE[m.type]} ${TYPEZH[m.type]}, ${m.games.length} games</p><div class="podium num">${order.map(p => `<div><span>${nm(m, p)}</span><b>${sgn(r.totals[p])}</b></div>`).join('')}</div></section>
+  return bar(esc(day(m.at)), 'home', `<button class="icon" data-a="menu" aria-label="Match menu">${IC.dots}</button>`) + `<section class="table" style="padding:22px 18px"><h1 style="font-size:34px">Final result</h1><p style="color:var(--feltsoft);margin:6px 0 14px">${TYPE[m.type]} ${TYPEZH[m.type]}, ${MJ.played(m)} games</p><div class="podium num">${order.map(p => `<div><span>${nm(m, p)}</span><b>${sgn(r.totals[p])}</b></div>`).join('')}</div></section>
   <section class="card stackv"><h2>Send the results</h2><p class="soft">Everyone gets a PDF of the final result and every game.</p>
   ${[0, 1, 2, 3].map(p => `<label><span class="soft">${nm(m, p)}</span><input type="email" id="mail${p}" data-m="${p}" autocomplete="off" autocapitalize="off" placeholder="Email address" value="${esc((m.emails || [])[p] || '')}"></label>`).join('')}
   ${SOLO ? '' : `<h3 style="margin-top:8px">Send from</h3><div class="g4"><button class="chip" data-a="way" data-k="gmail" aria-pressed="${sendWay === 'gmail'}">Connected Gmail</button><button class="chip" data-a="way" data-k="app" aria-pressed="${sendWay === 'app'}">Another email</button></div>`}
@@ -284,6 +285,7 @@ const RULES = {
   <p><b>拉：</b>輸了先記數，不即時付。再輸給同一贏家時，舊數乘 1.5（小數向上取整），再加今鋪。拉到 3、6、9 口時，輸家可選擇斬拉，即時全數付清。</p>
   <p><b>踢半：</b>被拉的一家自摸，或食對方出銃，舊數只需付一半（小數向下取整）。如由其他人食胡，或被拉的一家食了別家出銃，舊數全數付清。</p>
   <p><b>一炮雙響：</b>兩家同時食同一隻牌，出銃者分別付給兩位贏家。其中一位贏家是莊家就連莊，否則過莊。贏家之間原有的拉數即時全數付清，出銃者欠贏家的拉數就繼續。</p>
+  <p><b>即時收錢：</b>暗摃和枱花向其他三家每家收 5，草花每家收 2。即時計入結餘，不影響莊家和拉數，也不當作一鋪。</p>
   <p><b>表上沒有列明的情況，計法如下：</b>大牌型取代它包含的小牌型，例如計大三元就不另計中發白刻子。刻子同時是門風和圈風，正風計兩次。假獨是牌形只等一隻，但實際上還有其他牌可以食胡。間間胡是五副暗刻並自摸。缺一門要全副牌沒有字牌，並且不另計無字。同順四、同順五不另計般高和相逢。混么的嚦咕嚦咕兩樣都計。雞胡是食出銃，而且全副牌只有一番；自摸或已叮牌不算。儲存前可以刪去或加入任何一項。</p></div>`,
   hk: `<div class="stackv" lang="zh-HK"><p>番數參考香港常用的計番表。番數換算分數：1 番 2 分、2 番 4 分、3 番 8 分、4 番 16 分、5 番 24 分、6 番 32 分、7 番 48 分、8 番 64 分、9 番 96 分、10 番 128 分、11 番 192 分、12 番 256 分、13 番 384 分。自摸時三家各付一半。</p><p>小三元和大三元另加中發白刻子的番數，合共 5 番和 8 番。爆棚牌型不另加其他番。</p><p><b>一炮雙響：</b>兩副牌分開計算，各按平時的付款方式找數。其中一位贏家是莊家就連莊，否則過莊。</p></div>`,
 };
@@ -357,7 +359,7 @@ function pages(m) {
   for (const [x, yy, r0, c0] of [[620, 200, 520, '10,79,208'], [980, 90, 430, '0,120,190'], [1040, 150, 230, '18,165,210']]) { const q = g.createRadialGradient(x, yy, 0, x, yy, r0); q.addColorStop(0, `rgba(${c0},.95)`); q.addColorStop(1, `rgba(${c0},0)`); g.fillStyle = q; g.fillRect(0, 0, W, 330); }
   g.restore();
   T('Mahjong results', X, 84, { w: 800, z: 46, col: '#fff' });
-  T(`${day(m.at)}   ${TYPE[m.type]} ${TYPEZH[m.type]}   ${m.games.length} games`, X, 124, { z: 21, col: '#dbe8fc' });
+  T(`${day(m.at)}   ${TYPE[m.type]} ${TYPEZH[m.type]}   ${MJ.played(m)} games`, X, 124, { z: 21, col: '#dbe8fc' });
   [0, 1, 2, 3].sort((a, b) => r.totals[b] - r.totals[a]).forEach((p, i) => { const x = X + i * 224; T(m.names[p], x, 208, { w: 600, z: 24, col: '#fff', max: 206 }); T(sgn(r.totals[p]), x, 268, { w: 800, z: 52, col: '#fff', max: 210 }); });
   T(m.type === 'tw' ? `底 ${m.rules.base}, 莊 1 + 連莊 × 2, 拉 × 1.5${m.rules.cut ? ', 斬拉 at 3, 6, 9' : ''}` : `${m.rules.min} 番 minimum, ${m.rules.cap} 番 cap, ${m.rules.pay === 'full' ? '全銃' : '半銃'}`, X, 370, { z: 18, col: '#5b5f82' });
   y = 420; let key = '';
@@ -367,7 +369,7 @@ function pages(m) {
     if (y + h + (fresh ? 74 : 0) > H - 70) { add(); if (!fresh) head(); }
     if (fresh) { key = k; y += 30; T(`${WIND[l.round]}圈${l.lap ? ` (${l.lap + 1})` : ''}  ${WINDEN[l.round]} round`, X, y, { w: 800, z: 23 }); head(); }
     const g0 = l.g, txt = g0.kind === 'win' ? `${MJ.wins(g0).map(w => m.names[w.winner]).join(' and ')} ${g0.from == null ? '自摸' : 'won off ' + m.names[g0.from]}` : g0.kind === 'draw' ? 'Drawn game 流局' : g0.note || 'Adjustment';
-    T(`${l.n}. ${txt}`, X, y + 22, { w: 600, z: 18, max: 490 });
+    T(`${no(l)}${txt}`, X, y + 22, { w: 600, z: 18, max: 490 });
     l.delta.forEach((d, p) => T(d ? sgn(d) : '0', col(p), y + 22, { w: 600, z: 18, al: 'right', col: d > 0 ? '#0d69aa' : d < 0 ? '#c22f22' : '#9a9fbb' }));
     det.forEach((s, i) => T(s, X, y + 44 + i * 21, { z: 15, col: '#5b5f82' }));
     y += h; line(y - 4);
@@ -436,7 +438,7 @@ async function sendMail(btn) {
   btn.disabled = true; say('Making the PDF and sending it…');
   try {
     const mcp = await window.claude?.use('mcp'); if (!mcp) throw { code: 'server_not_connected' };
-    const r = MJ.replay(m), body = `Mahjong results, ${day(m.at)} (${TYPE[m.type]}, ${m.games.length} games)\n\n${[0, 1, 2, 3].sort((a, b) => r.totals[b] - r.totals[a]).map(p => `${m.names[p]}: ${sgn(r.totals[p])}`).join('\n')}\n\nEvery game is in the attached PDF.`;
+    const r = MJ.replay(m), body = `Mahjong results, ${day(m.at)} (${TYPE[m.type]}, ${MJ.played(m)} games)\n\n${[0, 1, 2, 3].sort((a, b) => r.totals[b] - r.totals[a]).map(p => `${m.names[p]}: ${sgn(r.totals[p])}`).join('\n')}\n\nEvery game is in the attached PDF.`;
     await mcp.callTool('Gmail', 'send_message', { to, subject: `Mahjong results, ${day(m.at)}`, body, attachments: [{ filename: pdfName(m), mimeType: 'application/pdf', content: b64(await pdf(m)) }] });
     say(`Sent from your connected Gmail to ${to.join(', ')}.`);
   } catch (e) {
@@ -477,6 +479,14 @@ function result(l, m) {
   ${pend.map(o => `<div class="note stackv"><b>${nm(m, o.L)} is at 拉${o.n}, owing ${nm(m, o.C)} ${fmt(o.amt)}</b><span>Stop here and pay ${nm(m, o.C)} in full, or keep going to ${o.n + m.rules.cut}?</span><div class="row"><button class="chip" data-a="cut" data-p="${o.L}" data-c="${o.C}" data-v="1" aria-pressed="${cut(o)}">Stop (斬拉)</button><button class="chip" data-a="cut" data-p="${o.L}" data-c="${o.C}" data-v="0" aria-pressed="${!cut(o)}">Keep going</button></div></div>`).join('')}
   <button class="btn main wide" data-a="close">Next game</button></div>`);
 }
+let bon = null;
+function bonusSheet() {
+  const m = M(), ready = bon.k != null && bon.p != null;
+  openSheet('Paid on the spot', `<div class="stackv"><h3>What was it?</h3><div class="row">${MJ.BONUS.map(([n, v], k) => `<button class="chip sq grow" data-a="bonk" data-k="${k}" aria-pressed="${bon.k === k}">${n} ${v}</button>`).join('')}</div>
+  <h3>Who got it?</h3><div class="g4">${[0, 1, 2, 3].map(p => `<button class="chip" data-a="bonp" data-p="${p}" aria-pressed="${bon.p === p}">${nm(m, p)}</button>`).join('')}</div>
+  <p class="soft">${ready ? `Each of the other three pays ${nm(m, bon.p)} ${MJ.BONUS[bon.k][1]}, so ${nm(m, bon.p)} gets ${MJ.BONUS[bon.k][1] * 3}.` : 'Each of the other three pays the amount shown.'} The 莊 and any 拉 stay as they are.</p>
+  <button class="btn main wide" data-a="bonok" ${ready ? '' : 'disabled'}>Record it</button></div>`);
+}
 const A = {
   home: () => go('home', { id: null, d: null }),
   match: () => { reading?.abort(); reading = null; shot = null; go('match', { d: null }); },
@@ -496,7 +506,10 @@ const A = {
   draw: () => openSheet('Drawn game 流局', `<div class="stackv"><p>Nobody won. The dealer stays and no tokens move.</p><button class="btn main wide" data-a="drawok">Record the draw</button></div>`),
   drawok: () => { const m = M(); m.games.push({ id: newId(), t: Date.now(), kind: 'draw' }); save(m); closeSheet(); render(); },
   menu: () => { const m = M(); openSheet('Match', `<div class="stackv">${m.end ? '' : `<button class="btn main wide" data-a="end">Finish this match</button><button class="btn wide" data-a="undo" ${m.games.length ? '' : 'disabled'}>Undo the last game</button><button class="btn wide" data-a="adj">Penalty or manual payment</button>`}<button class="btn wide" data-a="rules" data-t="${m.type}">Rules and chart</button><button class="btn wide" data-a="del">Delete this match</button></div>`); },
-  undo: () => { const m = M(), l = MJ.replay(m).logs.at(-1); openSheet('Undo the last game?', `<div class="stackv"><p>Game ${l.n}, ${line(m, l)}, will be removed and the balances go back.</p><button class="btn main wide" data-a="undook">Undo it</button></div>`); },
+  bonus: () => { bon = { k: null, p: null }; bonusSheet(); },
+  bonk: e => { bon.k = +e.k; bonusSheet(); }, bonp: e => { bon.p = +e.p; bonusSheet(); },
+  bonok: () => { const m = M(), [n, v] = MJ.BONUS[bon.k]; m.games.push({ id: newId(), t: Date.now(), ...MJ.bonusGame(bon.k, bon.p), note: `${m.names[bon.p]} ${n}, ${v} from each` }); save(m); closeSheet(); render(); toast(`${m.names[bon.p]} +${v * 3}. The others pay ${v} each.`); },
+  undo: () => { const m = M(), l = MJ.replay(m).logs.at(-1); openSheet('Undo the last game?', `<div class="stackv"><p>${l.g.bonus ? '' : `Game ${l.n}, `}${line(m, l)}, will be removed and the balances go back.</p><button class="btn main wide" data-a="undook">Undo it</button></div>`); },
   undook: () => { const m = M(); m.games.pop(); save(m); closeSheet(); render(); },
   del: () => openSheet('Delete this match?', `<div class="stackv"><p>All ${M().games.length} games will be removed. This can’t be undone.</p><button class="btn main wide" data-a="delok">Delete it</button><button class="btn wide" data-a="close">Keep it</button></div>`),
   delok: () => { remove(S.id); A.home(); },

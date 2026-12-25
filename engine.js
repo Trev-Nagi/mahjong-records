@@ -353,6 +353,12 @@
   /* Every winning hand of a game: one, or more when a single discard is won by two or three players. */
   const wins = g => (g.kind === 'win' ? [g, ...(g.also || [])] : []);
 
+  /* Paid on the spot by each of the other three players, before the game is decided. */
+  const BONUS = [['暗摃', 5], ['枱花', 5], ['草花', 2]];
+  const bonusGame = (k, p) => ({ kind: 'adj', bonus: BONUS[k][0], deltas: [0, 1, 2, 3].map(q => (q === p ? 3 : -1) * BONUS[k][1]) });
+  /* Games played, leaving out payments made on the spot. */
+  const played = m => m.games.filter(g => !g.bonus).length;
+
   /* What each payer owes one winner for this game alone. */
   function dues(m, s, g) {
     const payers = g.from == null ? [0, 1, 2, 3].filter(p => p !== g.winner) : [g.from];
@@ -373,7 +379,7 @@
   /* Plays one game onto the state and returns a log line. */
   function play(m, s, g) {
     const w = where(s), before = totals(s);
-    const log = { n: ++s.n, g, dealer: s.dealer, streak: s.streak, ...w, dues: [], settled: [], pulls: [], offers: [] };
+    const log = { n: g.bonus ? s.n + 1 : ++s.n, g, dealer: s.dealer, streak: s.streak, ...w, dues: [], settled: [], pulls: [], offers: [] };
     const settle = (k, half, why) => {
       const [L, C] = k.split('>').map(Number), d = s.debts[k], amt = half ? Math.floor(d.amt / 2) : d.amt;
       s.bal[L] -= amt; s.bal[C] += amt; delete s.debts[k];
@@ -418,6 +424,6 @@
     return { s, logs, totals: totals(s), ...where(s) };
   }
 
-  const api = { ORDER, IDX, FLOWERS, isTile, isFlower, chart, VALUES, FLAGS, DEFAULTS, HKPAY, parseSet, readSet, setTiles, setsNeeded, score, replay, dues, wins, seatOf, where };
+  const api = { ORDER, IDX, FLOWERS, isTile, isFlower, chart, VALUES, FLAGS, DEFAULTS, HKPAY, parseSet, readSet, setTiles, setsNeeded, score, replay, dues, wins, seatOf, where, BONUS, bonusGame, played };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
