@@ -188,7 +188,8 @@
     for (let s = 0; s < 3; s++) if (s !== dragon) for (let k = 0; k < Math.min(has(1, s), has(7, s)); k++) o.push('老少順子');
     for (const n in at) {
       const a = at[n], t = a[0] + a[1] + a[2], kinds = a.filter(Boolean).length;
-      for (const x of a) { if (x === 4 || x === 5) o.push('般高四'); else if (x === 3) o.push('般高三'); else if (x === 2) o.push('般高一'); }
+      // Four or five of the same run count once, not again as 般高 or 相逢.
+      if (kinds < 2 || t < 4) for (const x of a) { if (x === 4 || x === 5) o.push('般高四'); else if (x === 3) o.push('般高三'); else if (x === 2) o.push('般高一'); }
       if (kinds > 1) o.push(t === 5 ? '同順五' : t === 4 ? '同順四' : kinds === 3 ? '相逢三' : '相逢二');
     }
 
@@ -228,16 +229,19 @@
     // whole hand
     if (allHonor) o.push('字一色');
     else if (suits.size === 1) o.push(noHonor ? '清一色' : '混一色');
-    else if (suits.size === 2) o.push('缺一門');
+    else if (suits.size === 2 && noHonor) o.push('缺一門');
     else if (tiles.some(i => i >= 27 && i <= 30) && tiles.some(i => i >= 31)) o.push('五門齊');
     if (!chows.length && !kan) o.push('對對胡');
 
     const fl = []; flowersTW(ctx.flowers, ctx.seat, noHonor, fl);
+    if (o.includes('缺一門') && fl.includes('無字')) fl.splice(fl.indexOf('無字'), 1); // 缺一門 already means no honours
     if (!pungs.length) {
       const k = fl.indexOf('無字花');
       if (k >= 0) { fl.splice(k, 1); o.push('無字花平胡'); } else o.push('平胡');
     }
-    if (!ctx.flags.ting && !o.some(n => n !== '自摸') && !fl.includes('無字')) o.push('雞胡(不聽牌)');
+    // 雞胡: one token in all, won on a discard, with nothing declared or special about the win.
+    const extra = []; flagsFor('tw', ctx, extra);
+    if (!ctx.self && !extra.length && !o.length && fl.length === 1 && VALUES.tw[fl[0]] === 1) o.push('雞胡(不聽牌)');
     o.push(...fl);
     return o;
   }
@@ -318,7 +322,7 @@
       }
       for (const n of special(type, open, hand)) {
         const names = [n];
-        if (type === 'tw') { if (ctx.self) names.push('自摸'); flowersTW(ctx.flowers, ctx.seat, false, names); }
+        if (type === 'tw') { if (ctx.self) names.push('自摸'); if (n === '嚦咕嚦咕' && hand.every(t => edge(IDX[t])) && !hand.every(t => honor(IDX[t]))) names.push('混么'); flowersTW(ctx.flowers, ctx.seat, false, names); }
         options.push({ names, split: null });
       }
     }
@@ -334,7 +338,7 @@
   /* ---- Match ledger ---- */
   const HKPAY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384];
   const DEFAULTS = {
-    tw: { base: 5, cut: 3, drawCounts: false },
+    tw: { base: 5, cut: 3, drawCounts: false, v: 2 }, // v 2: two winners settle what they owe each other
     hk: { min: 3, cap: 10, pay: 'full' },
   };
   const nextSeat = p => (p + 1) % 4;
@@ -382,10 +386,10 @@
       const due = ws.flatMap(w => dues(m, s, { ...w, from: g.from }).map(d => ({ ...d, C: w.winner }))); log.dues = due;
       if (m.type === 'hk') for (const d of due) { s.bal[d.p] -= d.amt; s.bal[d.C] += d.amt; }
       else {
-        // A 拉 lives on while the player who is owed is among the winners.
+        // A 拉 lives on while the player who is owed wins. If the one who owes wins too (雙響), it is paid in full.
         for (const k of Object.keys(s.debts)) {
           const [L, C] = k.split('>').map(Number);
-          if (won.has(C)) continue;
+          if (won.has(C) && !(won.has(L) && m.rules.v >= 2)) continue;
           if (won.has(L) && due.some(d => d.p === C && d.C === L)) settle(k, true, 'half'); else settle(k, false, 'other');
         }
         for (const d of due) {
