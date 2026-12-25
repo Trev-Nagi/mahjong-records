@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mahjong records</title>
+<meta name="description" content="A mahjong score keeper for Cantonese and Taiwanese mahjong.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000038">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="app"><p class="boot">Setting the table…</p></main>
+<div id="sheet" hidden></div>
+<p id="toast" role="status" hidden></p>
+<input id="photo" type="file" accept="image/*" hidden>
+<input id="restore" type="file" accept=".json,application/json" hidden>
+<script src="solo.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body></html>
